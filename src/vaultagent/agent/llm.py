@@ -51,10 +51,9 @@ class LLMProvider:
         self._default_model = model_list[0]["model_name"]
 
     async def generate(self, messages: list[dict]) -> str:
-        response = await litellm.acompletion(
+        response = await self._router.acompletion(
             model=self._default_model,
             messages=messages,
-            router=self._router,
         )
         return response.choices[0].message.content
 
