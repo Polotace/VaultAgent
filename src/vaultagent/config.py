@@ -1,6 +1,13 @@
 import os
 from dataclasses import dataclass
+from pathlib import Path
 from dotenv import load_dotenv
+
+
+def _expand_path(path: str) -> str:
+    if path.startswith("~"):
+        return str(Path(path).expanduser())
+    return path
 
 
 @dataclass
@@ -26,6 +33,7 @@ def load_config(
 
     cli_overrides is a dict of field_name -> value_or_None.
     If value is not None, it overrides the env value.
+    Env values take precedence over existing environment variables.
     """
     if os.path.exists(env_file):
         load_dotenv(env_file, override=True)
@@ -49,4 +57,6 @@ def load_config(
             if value is not None and key in env_map:
                 env_map[key] = value
 
+    env_map["db_path"] = _expand_path(env_map["db_path"])
+    env_map["vault_path"] = _expand_path(env_map["vault_path"])
     return Config(**env_map)

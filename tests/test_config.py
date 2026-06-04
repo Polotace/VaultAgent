@@ -1,13 +1,30 @@
 import os
 import tempfile
+import pytest
 from vaultagent.config import Config, load_config
 
 
 def _write_env(content: str) -> str:
-    tmp = tempfile.NamedTemporaryFile(delete=False, suffix=".env", mode="w", encoding="utf-8")
+    tmp = tempfile.NamedTemporaryFile(
+        delete=False, suffix=".env", mode="w", encoding="utf-8"
+    )
     tmp.write(content)
     tmp.close()
     return tmp.name
+
+
+@pytest.fixture(autouse=True)
+def _clean_env(monkeypatch):
+    """Remove VAULT_* / DB_* / etc. from env between tests."""
+    for key in list(os.environ):
+        if any(
+            key.startswith(prefix)
+            for prefix in (
+                "VAULT_", "DB_", "EMBEDDING_", "SERVER_",
+                "LLM_", "OPENAI_", "DEEPSEEK_", "OLLAMA_",
+            )
+        ):
+            monkeypatch.delenv(key, raising=False)
 
 
 class TestConfig:
@@ -43,6 +60,15 @@ class TestConfig:
             cli_args = {"vault_path": "/cli/vault", "server_port": None}
             cfg = load_config(env_file=env_path, cli_overrides=cli_args)
             assert cfg.vault_path == "/cli/vault"
-            assert cfg.server_port == 8000  # not overridden, fallback to env
+            assert cfg.server_port == 8000  # not overridden
+        finally:
+            os.unlink(env_path)
+
+    def test_db_path_expands_home(self):
+        env_path = _write_env("DB_PATH=~/my-vault/vault.db\n")
+        try:
+            cfg = load_config(env_file=env_path)
+            expected = os.path.normpath(os.path.expanduser("~/my-vault/vault.db"))
+            assert os.path.normpath(cfg.db_path) == expected
         finally:
             os.unlink(env_path)
