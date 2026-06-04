@@ -17,6 +17,27 @@ SYSTEM_PROMPT = """<system>
 - 回答末尾以列表形式列出引用的来源文件路径
 </instructions>"""
 
+WRITER_PROMPT = """<system>
+你是一个知识库维护助手。分析用户问题和检索到的笔记内容，生成维护建议。
+</system>
+
+<context>
+{context}
+</context>
+
+<instructions>
+分析笔记中可以改进的地方，仅输出以下格式的建议。若无建议则输出"无建议"：
+
+## Suggested Links
+- **Add `[[Target]]` in Section `## SectionName`** — reason
+
+## Suggested Tags
+- `#new-tag`
+
+## Suggested Summary
+> suggested summary paragraph
+</instructions>"""
+
 
 class LLMProvider:
     def __init__(self, config: Config):
@@ -83,4 +104,13 @@ class LLMProvider:
         return [
             {"role": "system", "content": prompt},
             {"role": "user", "content": f"<query>\n{query}\n</query>"},
+        ]
+
+    def build_writer_messages(self, response) -> list[dict]:
+        context = self.build_context(response.sources)
+        prompt = WRITER_PROMPT.format(context=context)
+        return [
+            {"role": "system", "content": prompt},
+            {"role": "user",
+             "content": "<query>\nAnalyze the context and suggest improvements.\n</query>"},
         ]

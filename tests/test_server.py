@@ -95,3 +95,16 @@ def test_reindex_full(app):
         assert resp.status_code == 200
         assert resp.json()["full"] is True
 
+
+def test_draft_not_found(app):
+    with TestClient(app) as client:
+        resp = client.post("/draft/nonexistent")
+        assert resp.status_code == 404
+
+
+def test_list_drafts(app):
+    with TestClient(app) as client:
+        resp = client.get("/drafts")
+        assert resp.status_code == 200
+        assert "drafts" in resp.json()
+

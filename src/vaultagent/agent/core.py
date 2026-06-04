@@ -45,6 +45,13 @@ class KnowledgeAgent:
         elapsed = (time.perf_counter() - t0) * 1000
         return QueryResponse(answer=answer, sources=results, elapsed_ms=round(elapsed, 2))
 
+    async def generate_suggestions(self, response) -> str:
+        """Generate maintenance suggestions based on the Q&A context."""
+        if not response.sources:
+            return ""
+        messages = self._llm.build_writer_messages(response)
+        return await self._llm.generate(messages)
+
     async def _drain_queue(self):
         events = []
         while not self._index_queue.empty():

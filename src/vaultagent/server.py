@@ -18,6 +18,7 @@ from vaultagent.retriever.graph import GraphRetriever
 from vaultagent.retriever.hybrid import HybridRetriever
 from vaultagent.agent.llm import LLMProvider
 from vaultagent.agent.core import KnowledgeAgent
+from vaultagent.agent.writer import DraftWriter
 from vaultagent.watcher.observer import start_watcher, stop_watcher
 from vaultagent.models.types import QueryRequest
 
@@ -36,7 +37,7 @@ async def ask(request: Request) -> JSONResponse:
     qr = QueryRequest(query=body["query"], top_k=body.get("top_k", 5))
     agent: KnowledgeAgent = _app_state["agent"]
     resp = await agent.ask(qr)
-    return JSONResponse({
+    resp_data = {
         "answer": resp.answer,
         "sources": [
             {"content": s.chunk.content, "heading": s.chunk.heading,
@@ -45,7 +46,29 @@ async def ask(request: Request) -> JSONResponse:
             for s in resp.sources
         ],
         "elapsed_ms": resp.elapsed_ms,
-    })
+    }
+
+    # Generate draft if writer is available and we have sources
+    if _app_state.get("writer") and resp.sources:
+        try:
+            main_note_id = resp.sources[0].chunk.note_id
+            conn_mgr = _app_state["conn_mgr"]
+            def _get_path(conn):
+                row = conn.execute(
+                    "SELECT path FROM notes WHERE note_id = ?", [main_note_id]
+                ).fetchone()
+                return row[0] if row else ""
+            note_path = await conn_mgr.read(_get_path)
+            if note_path:
+                suggestions = await agent.generate_suggestions(resp)
+                if suggestions and "无建议" not in suggestions:
+                    writer = _app_state["writer"]
+                    draft_id = writer.generate_draft(main_note_id, note_path, suggestions)
+                    resp_data["draft_id"] = draft_id
+        except Exception:
+            pass  # Draft generation is best-effort, don't fail the request
+
+    return JSONResponse(resp_data)
 
 
 async def reindex(request: Request) -> JSONResponse:
@@ -81,11 +104,29 @@ async def vault_stats(request: Request) -> JSONResponse:
     return JSONResponse(stats)
 
 
+async def apply_draft(request: Request) -> JSONResponse:
+    draft_id = request.path_params["draft_id"]
+    writer = _app_state["writer"]
+    try:
+        writer.apply_draft(draft_id)
+        return JSONResponse({"status": "applied", "draft_id": draft_id})
+    except FileNotFoundError:
+        return JSONResponse({"error": "draft not found"}, status_code=404)
+
+
+async def list_drafts(request: Request) -> JSONResponse:
+    writer = _app_state["writer"]
+    pending = writer.list_pending()
+    return JSONResponse({"drafts": pending})
+
+
 routes = [
     Route("/health", health, methods=["GET"]),
     Route("/ask", ask, methods=["POST"]),
     Route("/reindex", reindex, methods=["POST"]),
     Route("/vault/stats", vault_stats, methods=["GET"]),
+    Route("/draft/{draft_id}", apply_draft, methods=["POST"]),
+    Route("/drafts", list_drafts, methods=["GET"]),
 ]
 
 
@@ -113,6 +154,10 @@ async def lifespan(app: Starlette):
     observer = start_watcher(config.vault_path, index_queue)
 
     agent = KnowledgeAgent(retriever, embedder, llm, conn_mgr, index_queue)
+
+    drafts_dir = _os.path.join(_os.path.dirname(config.vault_path), config.drafts_dir) if config.vault_path else config.drafts_dir
+    writer = DraftWriter(drafts_dir=drafts_dir)
+    _app_state["writer"] = writer
 
     _app_state["conn_mgr"] = conn_mgr
     _app_state["agent"] = agent
