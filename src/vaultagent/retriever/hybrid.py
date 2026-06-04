@@ -1,16 +1,17 @@
 import asyncio
+from typing import cast
 from vaultagent.storage.connection import ConnectionManager
 from vaultagent.embedder.base import Embedder
 from vaultagent.retriever.fts import FTSRetriever
 from vaultagent.retriever.vector import VectorRetriever
 from vaultagent.retriever.graph import GraphRetriever
-from vaultagent.models.types import SearchResult, Chunk
+from vaultagent.models.types import SearchResult, Chunk, SourceKind
 
 
-def _merge_source(a: str, b: str) -> str:
+def _merge_source(a: str, b: str) -> SourceKind:
     """Merge two SourceKind values into a combined SourceKind."""
     if a == b:
-        return a
+        return cast(SourceKind, a)
     parts: set[str] = set()
     for s in (a, b):
         if s == "both":
@@ -20,12 +21,12 @@ def _merge_source(a: str, b: str) -> str:
         else:
             parts.add(s)
     if len(parts) >= 3:
-        return "all"
+        return cast(SourceKind, "all")
     if parts == {"fts", "vector"}:
-        return "both"
+        return cast(SourceKind, "both")
     if len(parts) == 1:
-        return parts.pop()
-    return "both"
+        return cast(SourceKind, parts.pop())
+    return cast(SourceKind, "both")
 
 
 class HybridRetriever:
@@ -50,7 +51,7 @@ class HybridRetriever:
             self._vector.search(conn_mgr, query_vec, top_k=top_k * 2),
         )
 
-        scores: dict[str, tuple[float, str]] = {}
+        scores: dict[str, tuple[float, SourceKind]] = {}
         for chunk_id, score in fts_results:
             scores[chunk_id] = (score * self._fts_w, "fts")
         for chunk_id, score in vec_results:

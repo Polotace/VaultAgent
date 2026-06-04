@@ -39,7 +39,7 @@ class ContextOptimizer:
 
     def _truncate(self, results: list[SearchResult]) -> list[SearchResult]:
         budget = self._max_tokens - self._answer_reserve
-        kept = []
+        kept: list[SearchResult] = []
         tokens_used = 0
         for r in sorted(results, key=lambda r: r.score, reverse=True):
             chunk_tokens = len(r.chunk.content) // 3

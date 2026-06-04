@@ -132,13 +132,11 @@ class KnowledgeAgent:
             ))
 
         elif event["action"] == "deleted":
-            # Try to find note_id from notes table; fall back to uuid5
-            note_id = await self._conn_mgr.read(lambda c: (
-                c.execute(
-                    "SELECT note_id FROM notes WHERE path = ?",
-                    [event["path"]]
-                ).fetchone() or [None]
-            )[0])
+            row = await self._conn_mgr.read(lambda c: c.execute(
+                "SELECT note_id FROM notes WHERE path = ?",
+                [event["path"]]
+            ).fetchone())
+            note_id = row[0] if row else None  # type: ignore[assignment]
             if not note_id:
                 note_id = str(uuid.uuid5(UUID_NS, event["path"]))
 

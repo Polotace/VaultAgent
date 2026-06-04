@@ -89,7 +89,7 @@ class DraftWriter:
 
     def list_pending(self) -> list[str]:
         self._ensure_dir()
-        pending = []
+        pending: list[str] = []
         if not os.path.isdir(self._drafts_dir):
             return pending
         for f in os.listdir(self._drafts_dir):

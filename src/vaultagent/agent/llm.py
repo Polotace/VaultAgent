@@ -73,14 +73,14 @@ class LLMProvider:
             fallbacks=fallbacks,
             num_retries=1,
         )
-        self._default_model = model_list[0]["model_name"]
+        self._default_model = str(model_list[0]["model_name"])
 
-    async def generate(self, messages: list[dict]) -> str:
-        response = await self._router.acompletion(
+    async def generate(self, messages: list[dict[str, str]]) -> str:
+        response = await self._router.acompletion(  # type: ignore[call-overload]
             model=self._default_model,
-            messages=messages,
+            messages=messages,  # type: ignore[arg-type]
         )
-        return response.choices[0].message.content
+        return response.choices[0].message.content or ""
 
     def build_context(self, results) -> str:
         parts = []

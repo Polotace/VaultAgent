@@ -151,7 +151,7 @@ async def lifespan(app: Starlette):
     )
     llm = LLMProvider(config)
 
-    index_queue = asyncio.Queue(maxsize=1000)
+    index_queue: asyncio.Queue[dict] = asyncio.Queue(maxsize=1000)
     observer = start_watcher(config.vault_path, index_queue)
 
     agent = KnowledgeAgent(retriever, embedder, llm, conn_mgr, index_queue)

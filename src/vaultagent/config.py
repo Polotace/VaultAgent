@@ -1,6 +1,7 @@
 import os
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 from dotenv import load_dotenv
 
 
@@ -47,7 +48,7 @@ def load_config(
     if os.path.exists(env_file):
         load_dotenv(env_file, override=True)
 
-    env_map = {
+    env_map: dict[str, Any] = {
         "vault_path": os.getenv("VAULT_PATH", ""),
         "db_path": os.getenv("DB_PATH", "~/.vault-agent/vault.db"),
         "embedding_provider": os.getenv("EMBEDDING_PROVIDER", "bge-m3"),

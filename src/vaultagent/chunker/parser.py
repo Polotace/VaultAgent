@@ -129,8 +129,9 @@ def parse_markdown(
         part = part.strip()
         if not part:
             continue
-        if re.match(r"^#{1,6}\s+", part):
-            level = len(re.match(r"^(#+)", part).group(1))
+        m = re.match(r"^(#{1,6})\s+", part)
+        if m:
+            level = len(m.group(1))
             title = part.lstrip("#").strip()
             heading_stack = heading_stack[: level - 1] + [title]
         else:

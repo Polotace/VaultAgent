@@ -42,3 +42,16 @@ ruff check .
 **DB schema** (5 tables): `notes`, `chunks`, `embeddings`, `links`, `retrieval_runs`
 
 **Dev phases**: MVP (watch + chunk + FTS/Vector + simple LLM) → Enhanced (graph retrieval, writer/backfill) → Production (autostart, IPC, logging)
+
+## Prompt Conventions
+
+All LLM prompts must use XML-style tags to structure content. Tags separate system instructions, context, user input, and output constraints cleanly.
+
+```xml
+<system>role definition</system>
+<context>retrieved chunks</context>
+<instructions>specific rules</instructions>
+<query>user question</query>
+```
+
+**Why XML tags**: LLMs parse structured markup more reliably than plain-text section headers. Tags create unambiguous boundaries between instruction types, preventing context contamination and improving instruction following. This is especially important for RAG where retrieved chunks may contain arbitrary text that could be confused with instructions.
