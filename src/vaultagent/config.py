@@ -23,6 +23,15 @@ class Config:
     ollama_base_url: str = "http://localhost:11434"
     server_host: str = "127.0.0.1"
     server_port: int = 8765
+    # Phase 2
+    graph_depth: int = 3
+    graph_weight: float = 0.25
+    fts_weight: float = 0.35
+    vector_weight: float = 0.40
+    context_max_tokens: int = 4096
+    context_dedup_threshold: float = 0.85
+    context_answer_reserve: int = 1024
+    drafts_dir: str = ".ai/drafts"
 
 
 def load_config(
@@ -50,6 +59,16 @@ def load_config(
         "ollama_base_url": os.getenv("OLLAMA_BASE_URL", "http://localhost:11434"),
         "server_host": os.getenv("SERVER_HOST", "127.0.0.1"),
         "server_port": int(os.getenv("SERVER_PORT", "8765")),
+        "graph_depth": int(os.getenv("GRAPH_DEPTH", "3")),
+        "graph_weight": float(os.getenv("GRAPH_WEIGHT", "0.25")),
+        "fts_weight": float(os.getenv("FTS_WEIGHT", "0.35")),
+        "vector_weight": float(os.getenv("VECTOR_WEIGHT", "0.40")),
+        "context_max_tokens": int(os.getenv("CONTEXT_MAX_TOKENS", "4096")),
+        "context_dedup_threshold": float(
+            os.getenv("CONTEXT_DEDUP_THRESHOLD", "0.85")
+        ),
+        "context_answer_reserve": int(os.getenv("CONTEXT_ANSWER_RESERVE", "1024")),
+        "drafts_dir": os.getenv("DRAFTS_DIR", ".ai/drafts"),
     }
 
     if cli_overrides:

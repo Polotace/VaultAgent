@@ -22,6 +22,7 @@ def _clean_env(monkeypatch):
             for prefix in (
                 "VAULT_", "DB_", "EMBEDDING_", "SERVER_",
                 "LLM_", "OPENAI_", "DEEPSEEK_", "OLLAMA_",
+                "GRAPH_", "FTS_", "VECTOR_", "CONTEXT_", "DRAFTS_",
             )
         ):
             monkeypatch.delenv(key, raising=False)
