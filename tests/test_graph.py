@@ -42,7 +42,7 @@ async def test_graph_retrieves_direct_neighbors(conn_mgr):
     score_map = dict(scores)
     assert "c2" in score_map
     assert "c3" in score_map
-    assert score_map["c2"] == 0.5  # BFS depth 1, weight = 1.0 / (2**1)
+    assert score_map["c2"] == 1.0  # depth=1 neighbor, weight = 1.0 / (2**0)
 
 
 @pytest.mark.asyncio

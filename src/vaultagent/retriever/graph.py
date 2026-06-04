@@ -30,16 +30,21 @@ class GraphRetriever:
                 note_ids,
             ).fetchall()
 
-        for d in range(self._depth + 1):
+        # Mark seeds as visited with no score (they're excluded from output)
+        for nid in seed_note_ids:
+            visited[nid] = 0.0
+        frontier = list(seed_note_ids)
+
+        for hop in range(1, self._depth + 1):
             if not frontier:
                 break
-            weight = 1.0 / (2 ** d)
-            for nid in frontier:
-                if nid not in visited or weight > visited[nid]:
-                    visited[nid] = weight
-            if d < self._depth:
-                rows = await conn_mgr.read(lambda c: _query_links(c, frontier))
-                frontier = [r[0] for r in rows if r[0] not in visited]
+            weight = 1.0 / (2 ** (hop - 1))  # hop=1 → 1.0, hop=2 → 0.5, hop=3 → 0.25
+            rows = await conn_mgr.read(lambda c: _query_links(c, frontier))
+            frontier = []
+            for (to_note,) in rows:
+                if to_note not in visited or weight > visited[to_note]:
+                    visited[to_note] = weight
+                    frontier.append(to_note)
 
         result: list[tuple[str, float]] = []
         for note_id, weight in visited.items():
