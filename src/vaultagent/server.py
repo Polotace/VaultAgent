@@ -11,7 +11,7 @@ from starlette.routing import Route
 from vaultagent.config import Config
 from vaultagent.storage.schema import init_db
 from vaultagent.storage.connection import ConnectionManager
-from vaultagent.embedder import create_embedder
+from vaultagent.embedder import create_embedder, LazyEmbedder
 from vaultagent.retriever.fts import FTSRetriever
 from vaultagent.retriever.vector import VectorRetriever
 from vaultagent.retriever.graph import GraphRetriever
@@ -132,6 +132,9 @@ routes = [
 
 
 async def lifespan(app: Starlette):
+    import logging
+    logger = logging.getLogger("vaultagent")
+    logger.info("Initializing database...")
     config: Config = _app_state["config"]
     db_path = config.db_path
 
@@ -141,7 +144,9 @@ async def lifespan(app: Starlette):
 
     init_db(db_path)
     conn_mgr = ConnectionManager(db_path)
-    embedder = create_embedder(config)
+
+    embedder = LazyEmbedder(lambda: create_embedder(config))
+
     graph = GraphRetriever(depth=config.graph_depth)
     retriever = HybridRetriever(
         FTSRetriever(), VectorRetriever(), graph,
@@ -151,6 +156,7 @@ async def lifespan(app: Starlette):
     )
     llm = LLMProvider(config)
 
+    logger.info("Starting file watcher on %s", config.vault_path)
     index_queue: asyncio.Queue[dict] = asyncio.Queue(maxsize=1000)
     observer = start_watcher(config.vault_path, index_queue)
 
@@ -239,6 +245,12 @@ async def lifespan(app: Starlette):
     # Run startup scan first, then begin periodic auto-index
     asyncio.create_task(_startup_scan())
     bg_task = asyncio.create_task(_auto_index())
+
+    logger.info(
+        "VaultAgent started — vault=%s, port=%s, embedder=%s, llm=%s",
+        config.vault_path, config.server_port,
+        config.embedding_provider, config.llm_local_model or config.llm_cloud_model,
+    )
 
     yield
 

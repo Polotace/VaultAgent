@@ -1,7 +1,14 @@
 """VaultAgent - Personal knowledge base agent for Obsidian Vault."""
 import argparse
+import logging
 import uvicorn
 from vaultagent.config import load_config
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+    datefmt="%H:%M:%S",
+)
 
 
 def main():

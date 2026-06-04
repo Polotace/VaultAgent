@@ -1,7 +1,43 @@
+from typing import Callable
+import numpy as np
 from vaultagent.config import Config
 from vaultagent.embedder.base import Embedder
 from vaultagent.embedder.bge_m3 import BgeM3Embedder
 from vaultagent.embedder.openai import OpenAIEmbedder
+
+
+class LazyEmbedder(Embedder):
+    """Embeder proxy that defers model loading to first encode() call.
+
+    Keeps idle memory low (~50MB) when no indexing or queries are active.
+    BGE-M3 (~1GB) loads only when a chunk needs embedding.
+    """
+
+    def __init__(self, factory: Callable[[], Embedder]):
+        self._factory = factory
+        self._embedder: Embedder | None = None
+
+    def _ensure_loaded(self) -> Embedder:
+        if self._embedder is None:
+            import logging
+            logger = logging.getLogger("vaultagent")
+            logger.info("Loading embedding model (first use)...")
+            self._embedder = self._factory()
+        return self._embedder
+
+    def encode(self, texts: list[str]) -> np.ndarray:
+        return self._ensure_loaded().encode(texts)
+
+    @property
+    def dim(self) -> int:
+        return self._ensure_loaded().dim
+
+    @property
+    def model_name(self) -> str:
+        if self._embedder is not None:
+            return self._embedder.model_name
+        # Return provider name without loading the model
+        return "bge-m3"
 
 
 def create_embedder(config: Config) -> Embedder:
