@@ -16,6 +16,9 @@ dependencies = [
     "uvicorn[standard]>=0.34",
 ]
 
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+
 [dependency-groups]
 dev = [
     "mypy>=1.15",
