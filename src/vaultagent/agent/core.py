@@ -30,7 +30,16 @@ class KnowledgeAgent:
             self._conn_mgr, self._embedder, request.query, top_k=request.top_k
         )
 
-        messages = self._llm.build_messages(request.query, results)
+        # Optimize context before building messages
+        from vaultagent.agent.context_optimizer import ContextOptimizer
+        optimizer = ContextOptimizer(
+            max_tokens=4096,
+            dedup_threshold=0.85,
+            answer_reserve=1024,
+        )
+        context = await optimizer.optimize(results, self._embedder)
+
+        messages = self._llm.build_messages_with_context(request.query, context)
         answer = await self._llm.generate(messages)
 
         elapsed = (time.perf_counter() - t0) * 1000

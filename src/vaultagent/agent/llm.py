@@ -3,15 +3,19 @@ import litellm
 from litellm import Router
 from vaultagent.config import Config
 
-SYSTEM_PROMPT = """你是一个知识库助手。请仅根据以下参考内容回答问题。
+SYSTEM_PROMPT = """<system>
+你是一个知识库助手。你的回答必须严格基于参考内容，不得编造或使用外部知识。
+</system>
 
-参考内容：
+<context>
 {context}
+</context>
 
-要求：
-- 仅依据参考内容回答，不要编造
-- 如果参考内容不足以回答，明确说明
-- 回答末尾列出引用的来源文件"""
+<instructions>
+- 仅依据 <context> 中的内容回答用户问题
+- 如果参考内容不足以回答问题，请明确说明
+- 回答末尾以列表形式列出引用的来源文件路径
+</instructions>"""
 
 
 class LLMProvider:
@@ -60,13 +64,23 @@ class LLMProvider:
     def build_context(self, results) -> str:
         parts = []
         for i, sr in enumerate(results, 1):
-            parts.append(f"[{i}] (来源: {sr.chunk.note_id})\n{sr.chunk.content}")
-        return "\n\n".join(parts)
+            parts.append(
+                f'<chunk id="{i}" source="{sr.chunk.note_id}" '
+                f'score="{sr.score:.4f}">\n{sr.chunk.content}\n</chunk>'
+            )
+        return "\n".join(parts)
+
+    def build_messages_with_context(self, query: str, context: str) -> list[dict]:
+        prompt = SYSTEM_PROMPT.format(context=context)
+        return [
+            {"role": "system", "content": prompt},
+            {"role": "user", "content": f"<query>\n{query}\n</query>"},
+        ]
 
     def build_messages(self, query: str, results) -> list[dict]:
         context = self.build_context(results)
         prompt = SYSTEM_PROMPT.format(context=context)
         return [
             {"role": "system", "content": prompt},
-            {"role": "user", "content": query},
+            {"role": "user", "content": f"<query>\n{query}\n</query>"},
         ]

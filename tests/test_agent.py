@@ -32,6 +32,9 @@ class FakeLLM:
     async def generate(self, messages: list[dict]) -> str:
         return "这是一个测试回答。"
 
+    def build_messages_with_context(self, query: str, context: str) -> list[dict]:
+        return [{"role": "user", "content": query}]
+
     def build_messages(self, query: str, results) -> list[dict]:
         return [{"role": "user", "content": query}]
 
