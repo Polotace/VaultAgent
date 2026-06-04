@@ -1,6 +1,8 @@
 # src/vaultagent/server.py
 import asyncio
 import os as _os
+import time as _time
+import uuid
 from pathlib import Path
 from starlette.applications import Starlette
 from starlette.requests import Request
@@ -17,6 +19,8 @@ from vaultagent.agent.llm import LLMProvider
 from vaultagent.agent.core import KnowledgeAgent
 from vaultagent.watcher.observer import start_watcher, stop_watcher
 from vaultagent.models.types import QueryRequest
+
+_VAULT_UUID_NS = uuid.UUID("6ba7b810-9dad-11d1-80b4-00c04fd430c8")
 
 
 _app_state: dict = {}
@@ -54,7 +58,6 @@ async def reindex(request: Request) -> JSONResponse:
                 dirs[:] = [d for d in dirs if not d.startswith(".")]
                 for f in files:
                     if f.endswith(".md"):
-                        import time as _time
                         queue.put_nowait({
                             "path": _os.path.join(root, f),
                             "action": "modified",
@@ -110,12 +113,53 @@ async def lifespan(app: Starlette):
     _app_state["observer"] = observer
     _app_state["config"] = config
 
+    async def _startup_scan():
+        """Scan vault for unindexed or stale .md files on startup."""
+        vault_path = config.vault_path
+
+        # Get already-indexed note_ids with their updated_at timestamps
+        def _get_indexed(conn):
+            return conn.execute(
+                "SELECT note_id, updated_at FROM notes"
+            ).fetchall()
+        indexed = {r[0]: r[1] for r in await conn_mgr.read(_get_indexed)}
+
+        new_count = 0
+        for root, dirs, files in _os.walk(vault_path):
+            dirs[:] = [d for d in dirs if not d.startswith(".")]
+            for f in files:
+                if not f.endswith(".md"):
+                    continue
+                filepath = _os.path.join(root, f)
+                note_id = str(uuid.uuid5(_VAULT_UUID_NS, filepath))
+                file_mtime = _os.path.getmtime(filepath)
+
+                if note_id not in indexed:
+                    # New file, never indexed
+                    index_queue.put_nowait({
+                        "path": filepath, "action": "modified",
+                        "ts": _time.time(),
+                    })
+                    new_count += 1
+                elif file_mtime > indexed[note_id].timestamp():
+                    # File modified since last index
+                    index_queue.put_nowait({
+                        "path": filepath, "action": "modified",
+                        "ts": _time.time(),
+                    })
+                    new_count += 1
+
+        if new_count > 0:
+            await agent._drain_queue()
+
     async def _auto_index():
         while True:
             await asyncio.sleep(7200)  # 2 hours
             if not index_queue.empty():
                 await agent._drain_queue()
 
+    # Run startup scan first, then begin periodic auto-index
+    asyncio.create_task(_startup_scan())
     bg_task = asyncio.create_task(_auto_index())
 
     yield
