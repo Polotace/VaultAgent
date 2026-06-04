@@ -33,6 +33,8 @@ class Config:
     context_dedup_threshold: float = 0.85
     context_answer_reserve: int = 1024
     drafts_dir: str = ".ai/drafts"
+    log_dir: str = "~/.vault-agent/logs"
+    log_level: str = "info"  # "info" | "debug"
 
 
 def load_config(
@@ -70,6 +72,8 @@ def load_config(
         ),
         "context_answer_reserve": int(os.getenv("CONTEXT_ANSWER_RESERVE", "1024")),
         "drafts_dir": os.getenv("DRAFTS_DIR", ".ai/drafts"),
+        "log_dir": os.getenv("LOG_DIR", "~/.vault-agent/logs"),
+        "log_level": os.getenv("LOG_LEVEL", "info"),
     }
 
     if cli_overrides:
