@@ -2,7 +2,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Literal
 
-SourceKind = Literal["fts", "vector", "both"]
+SourceKind = Literal["fts", "vector", "graph", "both", "all"]
 
 
 @dataclass
@@ -43,3 +43,22 @@ class QueryResponse:
     answer: str
     sources: list[SearchResult]
     elapsed_ms: float
+    draft_id: str = ""
+
+
+@dataclass
+class Link:
+    from_note: str
+    to_note: str
+    link_type: str  # "wiki" | "md"
+    context: str = ""
+
+
+@dataclass
+class Draft:
+    draft_id: str
+    note_id: str
+    note_path: str
+    created_at: str
+    status: str  # "pending" | "applied"
+    suggestions: str  # markdown body
