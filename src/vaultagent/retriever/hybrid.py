@@ -3,16 +3,42 @@ from vaultagent.storage.connection import ConnectionManager
 from vaultagent.embedder.base import Embedder
 from vaultagent.retriever.fts import FTSRetriever
 from vaultagent.retriever.vector import VectorRetriever
+from vaultagent.retriever.graph import GraphRetriever
 from vaultagent.models.types import SearchResult, Chunk
+
+
+def _merge_source(a: str, b: str) -> str:
+    """Merge two SourceKind values into a combined SourceKind."""
+    if a == b:
+        return a
+    parts: set[str] = set()
+    for s in (a, b):
+        if s == "both":
+            parts.update(["fts", "vector"])
+        elif s == "all":
+            parts.update(["fts", "vector", "graph"])
+        else:
+            parts.add(s)
+    if len(parts) >= 3:
+        return "all"
+    if parts == {"fts", "vector"}:
+        return "both"
+    if len(parts) == 1:
+        return parts.pop()
+    return "both"
 
 
 class HybridRetriever:
     def __init__(self, fts: FTSRetriever, vector: VectorRetriever,
-                 fts_weight: float = 0.45, vec_weight: float = 0.55):
+                 graph: GraphRetriever | None = None,
+                 fts_weight: float = 0.35, vec_weight: float = 0.40,
+                 graph_weight: float = 0.25):
         self._fts = fts
         self._vector = vector
+        self._graph = graph
         self._fts_w = fts_weight
         self._vec_w = vec_weight
+        self._graph_w = graph_weight
 
     async def retrieve(self, conn_mgr: ConnectionManager,
                        embedder: Embedder, query: str,
@@ -34,6 +60,28 @@ class HybridRetriever:
                 scores[chunk_id] = (max(existing_score, w_score), "both")
             else:
                 scores[chunk_id] = (w_score, "vector")
+
+        # Graph pass: seed from note_ids of existing FTS+Vector results
+        if self._graph is not None:
+            def _get_note_ids(conn, cids):
+                placeholders = ",".join(["?"] * len(cids))
+                return conn.execute(
+                    f"SELECT DISTINCT note_id FROM chunks WHERE chunk_id IN ({placeholders})",
+                    cids,
+                ).fetchall()
+            note_ids = [r[0] for r in await conn_mgr.read(
+                lambda c: _get_note_ids(c, list(scores.keys())))
+            ]
+            if note_ids:
+                graph_results = await self._graph.search(conn_mgr, note_ids)
+                for chunk_id, g_score in graph_results:
+                    w_score = g_score * self._graph_w
+                    if chunk_id in scores:
+                        existing_score, existing_source = scores[chunk_id]
+                        new_source = _merge_source(existing_source, "graph")
+                        scores[chunk_id] = (existing_score + w_score, new_source)
+                    else:
+                        scores[chunk_id] = (w_score, "graph")
 
         sorted_scores = sorted(scores.items(), key=lambda x: x[1][0], reverse=True)
         top = sorted_scores[:top_k]

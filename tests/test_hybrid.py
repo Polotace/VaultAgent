@@ -61,4 +61,4 @@ async def test_hybrid_returns_results(conn_mgr):
     results = await hybrid.retrieve(conn_mgr, embedder, "Python", top_k=3)
     assert len(results) > 0
     assert results[0].score >= 0.0
-    assert results[0].source in ("fts", "vector", "both")
+    assert results[0].source in ("fts", "vector", "both", "graph", "all")

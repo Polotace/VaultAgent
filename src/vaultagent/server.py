@@ -14,6 +14,7 @@ from vaultagent.storage.connection import ConnectionManager
 from vaultagent.embedder import create_embedder
 from vaultagent.retriever.fts import FTSRetriever
 from vaultagent.retriever.vector import VectorRetriever
+from vaultagent.retriever.graph import GraphRetriever
 from vaultagent.retriever.hybrid import HybridRetriever
 from vaultagent.agent.llm import LLMProvider
 from vaultagent.agent.core import KnowledgeAgent
@@ -99,7 +100,13 @@ async def lifespan(app: Starlette):
     init_db(db_path)
     conn_mgr = ConnectionManager(db_path)
     embedder = create_embedder(config)
-    retriever = HybridRetriever(FTSRetriever(), VectorRetriever())
+    graph = GraphRetriever(depth=config.graph_depth)
+    retriever = HybridRetriever(
+        FTSRetriever(), VectorRetriever(), graph,
+        fts_weight=config.fts_weight,
+        vec_weight=config.vector_weight,
+        graph_weight=config.graph_weight,
+    )
     llm = LLMProvider(config)
 
     index_queue = asyncio.Queue(maxsize=1000)
