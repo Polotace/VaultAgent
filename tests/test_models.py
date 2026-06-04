@@ -42,10 +42,13 @@ class TestChunk:
 
 class TestSearchResult:
     def test_search_result(self):
-        chunk = Chunk("c1", "n1", "text", "", 0, 1)
+        chunk = Chunk(
+            chunk_id="c1", note_id="n1", content="text",
+        )
         sr = SearchResult(chunk=chunk, score=0.85, source="both")
         assert sr.score == 0.85
         assert sr.source == "both"
+        assert sr.chunk.content == "text"
 
 
 class TestQueryRequest:
@@ -61,7 +64,9 @@ class TestQueryRequest:
 
 class TestQueryResponse:
     def test_query_response(self):
-        chunk = Chunk("c1", "n1", "text", "", 0, 1)
+        chunk = Chunk(
+            chunk_id="c1", note_id="n1", content="text",
+        )
         sr = SearchResult(chunk=chunk, score=0.9, source="vector")
         resp = QueryResponse(
             answer="回答",
@@ -69,4 +74,7 @@ class TestQueryResponse:
             elapsed_ms=123.4,
         )
         assert resp.answer == "回答"
+        assert resp.elapsed_ms == 123.4
         assert len(resp.sources) == 1
+        assert resp.sources[0].score == 0.9
+        assert resp.sources[0].source == "vector"

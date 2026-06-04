@@ -1,5 +1,8 @@
 from dataclasses import dataclass, field
 from datetime import datetime
+from typing import Literal
+
+SourceKind = Literal["fts", "vector", "both"]
 
 
 @dataclass
@@ -22,20 +25,20 @@ class Chunk:
     end_line: int = 0
 
 
-@dataclass
+@dataclass(frozen=True)
 class SearchResult:
     chunk: Chunk
     score: float
-    source: str  # "fts" | "vector" | "both"
+    source: SourceKind
 
 
-@dataclass
+@dataclass(frozen=True)
 class QueryRequest:
     query: str
     top_k: int = 5
 
 
-@dataclass
+@dataclass(frozen=True)
 class QueryResponse:
     answer: str
     sources: list[SearchResult]
