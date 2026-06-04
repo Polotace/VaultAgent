@@ -1,0 +1,135 @@
+# src/vaultagent/server.py
+import asyncio
+import os as _os
+from pathlib import Path
+from starlette.applications import Starlette
+from starlette.requests import Request
+from starlette.responses import JSONResponse
+from starlette.routing import Route
+from vaultagent.config import Config
+from vaultagent.storage.schema import init_db
+from vaultagent.storage.connection import ConnectionManager
+from vaultagent.embedder import create_embedder
+from vaultagent.retriever.fts import FTSRetriever
+from vaultagent.retriever.vector import VectorRetriever
+from vaultagent.retriever.hybrid import HybridRetriever
+from vaultagent.agent.llm import LLMProvider
+from vaultagent.agent.core import KnowledgeAgent
+from vaultagent.watcher.observer import start_watcher, stop_watcher
+from vaultagent.models.types import QueryRequest
+
+
+_app_state: dict = {}
+
+
+async def health(request: Request) -> JSONResponse:
+    return JSONResponse({"status": "ok"})
+
+
+async def ask(request: Request) -> JSONResponse:
+    body = await request.json()
+    qr = QueryRequest(query=body["query"], top_k=body.get("top_k", 5))
+    agent: KnowledgeAgent = _app_state["agent"]
+    resp = await agent.ask(qr)
+    return JSONResponse({
+        "answer": resp.answer,
+        "sources": [
+            {"content": s.chunk.content, "heading": s.chunk.heading,
+             "score": s.score, "source": s.source,
+             "note_id": s.chunk.note_id}
+            for s in resp.sources
+        ],
+        "elapsed_ms": resp.elapsed_ms,
+    })
+
+
+async def reindex(request: Request) -> JSONResponse:
+    full = request.query_params.get("full", "false") == "true"
+    agent: KnowledgeAgent = _app_state["agent"]
+    if _app_state.get("index_queue"):
+        if full:
+            vault_path = _app_state["config"].vault_path
+            queue: asyncio.Queue = _app_state["index_queue"]
+            for root, dirs, files in _os.walk(vault_path):
+                dirs[:] = [d for d in dirs if not d.startswith(".")]
+                for f in files:
+                    if f.endswith(".md"):
+                        import time as _time
+                        queue.put_nowait({
+                            "path": _os.path.join(root, f),
+                            "action": "modified",
+                            "ts": _time.time(),
+                        })
+        await agent._drain_queue()
+    return JSONResponse({"status": "ok", "full": full})
+
+
+async def vault_stats(request: Request) -> JSONResponse:
+    conn_mgr: ConnectionManager = _app_state["conn_mgr"]
+
+    def _stats(conn):
+        notes = conn.execute("SELECT count(*) FROM notes").fetchone()[0]
+        chunks = conn.execute("SELECT count(*) FROM chunks").fetchone()[0]
+        embeddings = conn.execute("SELECT count(*) FROM embeddings").fetchone()[0]
+        return {"notes": notes, "chunks": chunks, "embeddings": embeddings}
+
+    stats = await conn_mgr.read(_stats)
+    return JSONResponse(stats)
+
+
+routes = [
+    Route("/health", health, methods=["GET"]),
+    Route("/ask", ask, methods=["POST"]),
+    Route("/reindex", reindex, methods=["POST"]),
+    Route("/vault/stats", vault_stats, methods=["GET"]),
+]
+
+
+async def lifespan(app: Starlette):
+    config: Config = _app_state["config"]
+    db_path = config.db_path
+
+    db_dir = _os.path.dirname(db_path)
+    if db_dir:
+        _os.makedirs(db_dir, exist_ok=True)
+
+    init_db(db_path)
+    conn_mgr = ConnectionManager(db_path)
+    embedder = create_embedder(config)
+    retriever = HybridRetriever(FTSRetriever(), VectorRetriever())
+    llm = LLMProvider(config)
+
+    index_queue = asyncio.Queue(maxsize=1000)
+    observer = start_watcher(config.vault_path, index_queue)
+
+    agent = KnowledgeAgent(retriever, embedder, llm, conn_mgr, index_queue)
+
+    _app_state["conn_mgr"] = conn_mgr
+    _app_state["agent"] = agent
+    _app_state["index_queue"] = index_queue
+    _app_state["observer"] = observer
+    _app_state["config"] = config
+
+    async def _auto_index():
+        while True:
+            await asyncio.sleep(7200)  # 2 hours
+            if not index_queue.empty():
+                await agent._drain_queue()
+
+    bg_task = asyncio.create_task(_auto_index())
+
+    yield
+
+    bg_task.cancel()
+    try:
+        await bg_task
+    except asyncio.CancelledError:
+        pass
+    stop_watcher(observer)
+    await conn_mgr.close()
+
+
+def create_app(config: Config) -> Starlette:
+    _app_state["config"] = config
+    app = Starlette(routes=routes, lifespan=lifespan)
+    return app
