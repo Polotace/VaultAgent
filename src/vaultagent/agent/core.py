@@ -52,10 +52,9 @@ class KnowledgeAgent:
                 await self._handle_index_event(e)
 
     async def _handle_index_event(self, event: dict):
-        from vaultagent.chunker.parser import parse_markdown
+        from vaultagent.chunker.parser import parse_markdown, extract_links
 
         UUID_NS = uuid.UUID("6ba7b810-9dad-11d1-80b4-00c04fd430c8")
-        note_id = str(uuid.uuid5(UUID_NS, event["path"]))
 
         if event["action"] in ("created", "modified"):
             if not os.path.exists(event["path"]):
@@ -63,7 +62,13 @@ class KnowledgeAgent:
             with open(event["path"], "r", encoding="utf-8") as f:
                 text = f.read()
             title = os.path.splitext(os.path.basename(event["path"]))[0]
-            tags, chunks = parse_markdown(text, note_id)
+            vault_id, tags, chunks = parse_markdown(text, event["path"])
+
+            # Inject vault_id into frontmatter if missing
+            if "vault_id:" not in text:
+                self._inject_vault_id(event["path"], text, vault_id)
+
+            note_id = vault_id
 
             # Delete old embeddings first (need chunks table still intact)
             await self._conn_mgr.write(lambda c: c.execute(
@@ -95,6 +100,15 @@ class KnowledgeAgent:
                         [ch.chunk_id, vec_list, self._embedder.model_name]
                     ))
 
+            # Index links
+            links = extract_links(text)
+            if links:
+                await self._conn_mgr.write(lambda c: c.executemany(
+                    "INSERT INTO links (from_note, to_note, link_type) VALUES (?, ?, ?)",
+                    [(note_id, self._resolve_link_target(ln, lt), lt)
+                     for ln, lt in links]
+                ))
+
             # Rebuild FTS index after data changes (DuckDB FTS index is static)
             await self._conn_mgr.write(lambda c: c.execute("LOAD fts"))
             await self._conn_mgr.write(lambda c: c.execute(
@@ -102,6 +116,22 @@ class KnowledgeAgent:
             ))
 
         elif event["action"] == "deleted":
+            # Try to find note_id from notes table; fall back to uuid5
+            note_id = await self._conn_mgr.read(lambda c: (
+                c.execute(
+                    "SELECT note_id FROM notes WHERE path = ?",
+                    [event["path"]]
+                ).fetchone() or [None]
+            )[0])
+            if not note_id:
+                note_id = str(uuid.uuid5(UUID_NS, event["path"]))
+
+            await self._conn_mgr.write(lambda c: c.execute(
+                "DELETE FROM links WHERE from_note = ?", [note_id]
+            ))
+            await self._conn_mgr.write(lambda c: c.execute(
+                "DELETE FROM links WHERE to_note = ?", [note_id]
+            ))
             await self._conn_mgr.write(lambda c: c.execute(
                 "DELETE FROM embeddings WHERE chunk_id IN ("
                 "  SELECT chunk_id FROM chunks WHERE note_id = ?"
@@ -113,3 +143,20 @@ class KnowledgeAgent:
             await self._conn_mgr.write(lambda c: c.execute(
                 "DELETE FROM notes WHERE note_id = ?", [note_id]
             ))
+
+    def _inject_vault_id(self, filepath: str, original_text: str, vault_id: str):
+        """Inject vault_id into markdown frontmatter."""
+        if original_text.startswith("---"):
+            new_text = original_text[:4] + f"vault_id: {vault_id}\n" + original_text[4:]
+        else:
+            new_text = f"---\nvault_id: {vault_id}\n---\n\n{original_text}"
+        with open(filepath, "w", encoding="utf-8") as f:
+            f.write(new_text)
+
+    def _resolve_link_target(self, link_target: str, link_type: str) -> str:
+        """Resolve link target to a string identifier.
+        Wiki links: return the note title as-is (resolution via notes.title at query time).
+        MD links: extract filename without .md extension."""
+        if link_type == "md":
+            return os.path.splitext(os.path.basename(link_target))[0]
+        return link_target

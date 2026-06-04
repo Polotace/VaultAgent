@@ -1,4 +1,5 @@
 # tests/test_agent.py
+import shutil
 import tempfile
 import os
 import numpy as np
@@ -77,3 +78,34 @@ async def test_ask_returns_response(agent):
     assert resp.answer == "这是一个测试回答。"
     assert len(resp.sources) > 0
     assert resp.elapsed_ms > 0
+
+
+@pytest.mark.asyncio
+async def test_handle_index_event_injects_vault_id():
+    """When indexing a file without vault_id, one should be generated and written back."""
+    db_path = tempfile.mktemp(suffix=".db")
+    init_db(db_path)
+    conn_mgr = ConnectionManager(db_path)
+
+    vault_dir = tempfile.mkdtemp()
+    md_path = os.path.join(vault_dir, "no_id.md")
+    with open(md_path, "w", encoding="utf-8") as f:
+        f.write("""---
+tags: [test]
+---
+
+# No ID Note
+Content here.
+""")
+
+    retriever = HybridRetriever(FTSRetriever(), VectorRetriever())
+    agent = KnowledgeAgent(retriever, FakeEmbedder(), FakeLLM(), conn_mgr, None)
+    await agent._handle_index_event({"path": md_path, "action": "modified"})
+
+    with open(md_path, "r", encoding="utf-8") as f:
+        content = f.read()
+    assert "vault_id:" in content
+
+    await conn_mgr.close()
+    os.unlink(db_path)
+    shutil.rmtree(vault_dir, ignore_errors=True)
