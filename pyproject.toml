@@ -1,0 +1,24 @@
+[project]
+name = "vaultagent"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = [
+    "watchdog>=6.0",
+    "duckdb>=1.2",
+    "litellm>=1.60",
+    "sentence-transformers>=4.0",
+    "python-dotenv>=1.0",
+    "starlette>=0.46",
+    "uvicorn[standard]>=0.34",
+]
+
+[dependency-groups]
+dev = [
+    "mypy>=1.15",
+    "ruff>=0.8",
+    "pytest>=8.0",
+    "pytest-asyncio>=0.25",
+    "httpx>=0.28",
+]
+
+

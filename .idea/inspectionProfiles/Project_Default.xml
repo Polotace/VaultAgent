@@ -1,0 +1,121 @@
+<component name="InspectionProjectProfileManager">
+  <profile version="1.0">
+    <option name="myName" value="Project Default" />
+    <inspection_tool class="PyCompatibilityInspection" enabled="true" level="WARNING" enabled_by_default="true">
+      <option name="ourVersions">
+        <value>
+          <list size="5">
+            <item index="0" class="java.lang.String" itemvalue="3.13" />
+            <item index="1" class="java.lang.String" itemvalue="3.10" />
+            <item index="2" class="java.lang.String" itemvalue="3.11" />
+            <item index="3" class="java.lang.String" itemvalue="3.12" />
+            <item index="4" class="java.lang.String" itemvalue="3.14" />
+          </list>
+        </value>
+      </option>
+    </inspection_tool>
+    <inspection_tool class="PyPackageRequirementsInspection" enabled="true" level="WARNING" enabled_by_default="true">
+      <option name="ignoredPackages">
+        <list>
+          <option value="Django" />
+          <option value="django-comment-migrate" />
+          <option value="django-cors-headers" />
+          <option value="django-filter" />
+          <option value="django-ranged-response" />
+          <option value="djangorestframework" />
+          <option value="django-restql" />
+          <option value="django-simple-captcha" />
+          <option value="django-timezone-field" />
+          <option value="djangorestframework_simplejwt" />
+          <option value="drf-yasg" />
+          <option value="mysqlclient" />
+          <option value="pypinyin" />
+          <option value="ua-parser" />
+          <option value="pyparsing" />
+          <option value="openpyxl" />
+          <option value="requests" />
+          <option value="typing-extensions" />
+          <option value="tzlocal" />
+          <option value="channels" />
+          <option value="channels-redis" />
+          <option value="user-agents" />
+          <option value="six" />
+          <option value="whitenoise" />
+          <option value="psycopg2" />
+          <option value="uvicorn" />
+          <option value="gunicorn" />
+          <option value="gevent" />
+          <option value="Pillow" />
+          <option value="pyinstaller" />
+          <option value="dvadmin3-celery" />
+          <option value="oss2" />
+          <option value="cos-python-sdk-v5" />
+          <option value="aliyun-python-sdk-core" />
+          <option value="aliyun-python-sdk-kms" />
+          <option value="altgraph" />
+          <option value="amqp" />
+          <option value="asgiref" />
+          <option value="billiard" />
+          <option value="celery" />
+          <option value="certifi" />
+          <option value="cffi" />
+          <option value="charset-normalizer" />
+          <option value="click" />
+          <option value="click-didyoumean" />
+          <option value="click-plugins" />
+          <option value="click-repl" />
+          <option value="colorama" />
+          <option value="crcmod" />
+          <option value="cron_descriptor" />
+          <option value="cryptography" />
+          <option value="django-celery-beat" />
+          <option value="django-redis" />
+          <option value="et_xmlfile" />
+          <option value="greenlet" />
+          <option value="h11" />
+          <option value="idna" />
+          <option value="inflection" />
+          <option value="jmespath" />
+          <option value="kombu" />
+          <option value="msgpack" />
+          <option value="packaging" />
+          <option value="pefile" />
+          <option value="pillow" />
+          <option value="prompt_toolkit" />
+          <option value="pycparser" />
+          <option value="pycryptodome" />
+          <option value="pyinstaller-hooks-contrib" />
+          <option value="PyJWT" />
+          <option value="pyPEG2" />
+          <option value="python-crontab" />
+          <option value="python-dateutil" />
+          <option value="pytz" />
+          <option value="pywin32-ctypes" />
+          <option value="PyYAML" />
+          <option value="redis" />
+          <option value="sqlparse" />
+          <option value="tenant-schemas-celery" />
+          <option value="tzdata" />
+          <option value="uritemplate" />
+          <option value="urllib3" />
+          <option value="vine" />
+          <option value="wcwidth" />
+          <option value="xmltodict" />
+          <option value="zope.event" />
+          <option value="zope.interface" />
+          <option value="maa" />
+        </list>
+      </option>
+    </inspection_tool>
+    <inspection_tool class="PyPep8Inspection" enabled="false" level="WEAK WARNING" enabled_by_default="false" />
+    <inspection_tool class="PyPep8NamingInspection" enabled="false" level="WEAK WARNING" enabled_by_default="false" />
+    <inspection_tool class="PyStubPackagesAdvertiser" enabled="true" level="WARNING" enabled_by_default="true">
+      <option name="ignoredPackages">
+        <list>
+          <option value="pandas" />
+        </list>
+      </option>
+    </inspection_tool>
+    <inspection_tool class="SqlNoDataSourceInspection" enabled="false" level="WARNING" enabled_by_default="false" />
+  </profile>
+</component>
