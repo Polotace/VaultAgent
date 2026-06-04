@@ -20,6 +20,7 @@ from vaultagent.agent.llm import LLMProvider
 from vaultagent.agent.core import KnowledgeAgent
 from vaultagent.agent.writer import DraftWriter
 from vaultagent.watcher.observer import start_watcher, stop_watcher
+from vaultagent.chunker.parser import _extract_frontmatter
 from vaultagent.models.types import QueryRequest
 
 _VAULT_UUID_NS = uuid.UUID("6ba7b810-9dad-11d1-80b4-00c04fd430c8")
@@ -166,10 +167,11 @@ async def lifespan(app: Starlette):
     _app_state["config"] = config
 
     async def _startup_scan():
-        """Scan vault for unindexed or stale .md files on startup."""
+        """Scan vault for unindexed or stale .md files on startup.
+        Also injects vault_id into files missing it."""
         vault_path = config.vault_path
 
-        # Get already-indexed note_ids with their updated_at timestamps
+        # Get already-indexed notes
         def _get_indexed(conn):
             return conn.execute(
                 "SELECT note_id, updated_at FROM notes"
@@ -183,23 +185,47 @@ async def lifespan(app: Starlette):
                 if not f.endswith(".md"):
                     continue
                 filepath = _os.path.join(root, f)
-                note_id = str(uuid.uuid5(_VAULT_UUID_NS, filepath))
-                file_mtime = _os.path.getmtime(filepath)
+                try:
+                    with open(filepath, "r", encoding="utf-8") as fh:
+                        text = fh.read()
+                except Exception:
+                    continue
 
-                if note_id not in indexed:
-                    # New file, never indexed
+                fm, _ = _extract_frontmatter(text)
+                vault_id = fm.get("vault_id", "")
+
+                if not vault_id:
+                    vault_id = str(uuid.uuid4())
+                    # Inject into file
+                    if text.startswith("---"):
+                        new_text = text[:4] + f"vault_id: {vault_id}\n" + text[4:]
+                    else:
+                        new_text = f"---\nvault_id: {vault_id}\n---\n\n{text}"
+                    try:
+                        with open(filepath, "w", encoding="utf-8") as fh:
+                            fh.write(new_text)
+                    except Exception:
+                        pass
                     index_queue.put_nowait({
                         "path": filepath, "action": "modified",
                         "ts": _time.time(),
                     })
                     new_count += 1
-                elif file_mtime > indexed[note_id].timestamp():
-                    # File modified since last index
-                    index_queue.put_nowait({
-                        "path": filepath, "action": "modified",
-                        "ts": _time.time(),
-                    })
-                    new_count += 1
+                else:
+                    note_id = vault_id
+                    file_mtime = _os.path.getmtime(filepath)
+                    if note_id not in indexed:
+                        index_queue.put_nowait({
+                            "path": filepath, "action": "modified",
+                            "ts": _time.time(),
+                        })
+                        new_count += 1
+                    elif file_mtime > indexed[note_id].timestamp():
+                        index_queue.put_nowait({
+                            "path": filepath, "action": "modified",
+                            "ts": _time.time(),
+                        })
+                        new_count += 1
 
         if new_count > 0:
             await agent._drain_queue()
