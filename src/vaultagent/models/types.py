@@ -46,11 +46,11 @@ class QueryResponse:
     draft_id: str = ""
 
 
-@dataclass
+@dataclass(frozen=True)
 class Link:
     from_note: str
     to_note: str
-    link_type: str  # "wiki" | "md"
+    link_type: Literal["wiki", "md"]
     context: str = ""
 
 
@@ -59,6 +59,6 @@ class Draft:
     draft_id: str
     note_id: str
     note_path: str
-    created_at: str
-    status: str  # "pending" | "applied"
-    suggestions: str  # markdown body
+    created_at: datetime = field(default_factory=datetime.now)
+    status: Literal["pending", "applied"] = "pending"
+    suggestions: str = ""
