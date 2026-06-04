@@ -24,6 +24,16 @@ CREATE TABLE IF NOT EXISTS embeddings (
     vector   FLOAT[1024] NOT NULL,
     model    TEXT NOT NULL DEFAULT 'bge-m3'
 );
+
+CREATE TABLE IF NOT EXISTS links (
+    from_note TEXT NOT NULL,
+    to_note   TEXT NOT NULL,
+    link_type TEXT DEFAULT 'wiki',
+    context   TEXT DEFAULT ''
+);
+
+CREATE INDEX IF NOT EXISTS idx_links_from ON links(from_note);
+CREATE INDEX IF NOT EXISTS idx_links_to ON links(to_note);
 """
 
 
