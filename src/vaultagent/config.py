@@ -35,6 +35,7 @@ class Config:
     drafts_dir: str = ".ai/drafts"
     log_dir: str = "~/.vault-agent/logs"
     log_level: str = "info"  # "info" | "debug"
+    embedder_idle_timeout: int = 300  # seconds before unloading idle model
 
 
 def load_config(
@@ -74,6 +75,9 @@ def load_config(
         "drafts_dir": os.getenv("DRAFTS_DIR", ".ai/drafts"),
         "log_dir": os.getenv("LOG_DIR", "~/.vault-agent/logs"),
         "log_level": os.getenv("LOG_LEVEL", "info"),
+        "embedder_idle_timeout": int(
+            os.getenv("EMBEDDER_IDLE_TIMEOUT", "300")
+        ),
     }
 
     if cli_overrides:

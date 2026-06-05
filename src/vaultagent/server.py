@@ -193,7 +193,10 @@ async def lifespan(app: Starlette):
     init_db(db_path)
     conn_mgr = ConnectionManager(db_path)
 
-    embedder = LazyEmbedder(lambda: create_embedder(config))
+    embedder = LazyEmbedder(
+        lambda: create_embedder(config),
+        idle_timeout=config.embedder_idle_timeout,
+    )
 
     graph = GraphRetriever(depth=config.graph_depth)
     retriever = HybridRetriever(
@@ -290,18 +293,31 @@ async def lifespan(app: Starlette):
             if not index_queue.empty():
                 await agent._drain_queue()
 
-    # Run startup scan first, then begin periodic auto-index
+    async def _idle_unload_loop():
+        """Periodically unload embedder model if idle beyond timeout."""
+        while True:
+            await asyncio.sleep(60)  # check every 60 seconds
+            embedder.try_unload()
+
+    # Run startup scan first, then begin periodic tasks
     asyncio.create_task(_startup_scan())
     bg_task = asyncio.create_task(_auto_index())
+    unload_task = asyncio.create_task(_idle_unload_loop())
 
     logger.info(
-        "VaultAgent started — vault=%s, port=%s, embedder=%s, llm=%s",
+        "VaultAgent started — vault=%s, port=%s, embedder=%s, llm=%s, idle_timeout=%ds",
         config.vault_path, config.server_port,
         config.embedding_provider, config.llm_local_model or config.llm_cloud_model,
+        config.embedder_idle_timeout,
     )
 
     yield
 
+    unload_task.cancel()
+    try:
+        await unload_task
+    except asyncio.CancelledError:
+        pass
     bg_task.cancel()
     try:
         await bg_task
