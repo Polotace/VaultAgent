@@ -34,6 +34,19 @@ CREATE TABLE IF NOT EXISTS links (
 
 CREATE INDEX IF NOT EXISTS idx_links_from ON links(from_note);
 CREATE INDEX IF NOT EXISTS idx_links_to ON links(to_note);
+
+CREATE TABLE IF NOT EXISTS retrieval_runs (
+    run_id     TEXT PRIMARY KEY,
+    query      TEXT NOT NULL,
+    top_k      INT DEFAULT 5,
+    candidates INT DEFAULT 0,
+    kept       INT DEFAULT 0,
+    sources    TEXT DEFAULT '[]',
+    answer     TEXT DEFAULT '',
+    draft_id   TEXT DEFAULT '',
+    elapsed_ms REAL DEFAULT 0,
+    created_at TIMESTAMP DEFAULT now()
+);
 """
 
 

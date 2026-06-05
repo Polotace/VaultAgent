@@ -1,5 +1,6 @@
 # src/vaultagent/agent/core.py
 import asyncio
+import json
 import os
 import time
 import uuid
@@ -43,6 +44,25 @@ class KnowledgeAgent:
         answer = await self._llm.generate(messages)
 
         elapsed = (time.perf_counter() - t0) * 1000
+
+        # Write retrieval run — best effort, must not break response
+        try:
+            candidates = len(results)
+            kept = context.count("<chunk")
+            sources_json = json.dumps([
+                {"chunk_id": s.chunk.chunk_id, "note_id": s.chunk.note_id,
+                 "source": s.source, "score": s.score}
+                for s in results
+            ])
+            run_id = uuid.uuid4().hex
+            await self._conn_mgr.write(lambda c: c.execute(
+                "INSERT INTO retrieval_runs (run_id, query, top_k, candidates, kept, sources, answer, elapsed_ms) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                [run_id, request.query, request.top_k, candidates, kept, sources_json, answer, round(elapsed, 2)],
+            ))
+        except Exception:
+            pass
+
         return QueryResponse(answer=answer, sources=results, elapsed_ms=round(elapsed, 2))
 
     async def generate_suggestions(self, response) -> str:
