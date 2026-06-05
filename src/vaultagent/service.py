@@ -1,9 +1,9 @@
 """Windows service wrapper for VaultAgent."""
 try:
-    import win32serviceutil
-    import win32service
-    import win32event
-    import servicemanager
+    import win32serviceutil  # type: ignore[import-untyped]
+    import win32service  # type: ignore[import-untyped]
+    import win32event  # type: ignore[import-untyped]
+    import servicemanager  # type: ignore[import-untyped]
 except ImportError:
     raise ImportError("pywin32 is required for Windows service support. "
                       "Install with: pip install vaultagent[win-service]")
