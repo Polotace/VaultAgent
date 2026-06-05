@@ -19,8 +19,8 @@ class LazyEmbedder(Embedder):
 
     def _ensure_loaded(self) -> Embedder:
         if self._embedder is None:
-            import logging
-            logger = logging.getLogger("vaultagent")
+            from vaultagent.logging_config import get_logger
+            logger = get_logger()
             logger.info("Loading embedding model (first use)...")
             self._embedder = self._factory()
         return self._embedder

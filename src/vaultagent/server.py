@@ -132,8 +132,8 @@ routes = [
 
 
 async def lifespan(app: Starlette):
-    import logging
-    logger = logging.getLogger("vaultagent")
+    from vaultagent.logging_config import get_logger
+    logger = get_logger()
     logger.info("Initializing database...")
     config: Config = _app_state["config"]
     db_path = config.db_path
