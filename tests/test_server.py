@@ -1,11 +1,13 @@
 """Integration tests for the HTTP API using Starlette TestClient."""
+import json
 import tempfile
 import os
-from unittest.mock import patch, MagicMock
+from unittest.mock import patch, MagicMock, AsyncMock
 import numpy as np
 import pytest
 from starlette.testclient import TestClient
 from vaultagent.server import create_app
+from vaultagent.storage.schema import init_db
 
 
 class FakeEmbedder:
@@ -107,4 +109,21 @@ def test_list_drafts(app):
         resp = client.get("/drafts")
         assert resp.status_code == 200
         assert "drafts" in resp.json()
+
+
+def test_runs_endpoint_empty(app):
+    """GET /runs returns empty list when no runs recorded."""
+    with TestClient(app) as client:
+        resp = client.get("/runs?limit=5")
+        assert resp.status_code == 200
+        data = resp.json()
+        assert "runs" in data
+        assert data["runs"] == []
+
+
+def test_run_detail_not_found(app):
+    """GET /runs/nonexistent returns 404."""
+    with TestClient(app) as client:
+        resp = client.get("/runs/nonexistent")
+        assert resp.status_code == 404
 

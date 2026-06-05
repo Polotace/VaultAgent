@@ -1,5 +1,6 @@
 # src/vaultagent/server.py
 import asyncio
+import json
 import os as _os
 import time as _time
 import uuid
@@ -121,6 +122,51 @@ async def list_drafts(request: Request) -> JSONResponse:
     return JSONResponse({"drafts": pending})
 
 
+async def list_runs(request: Request) -> JSONResponse:
+    limit = int(request.query_params.get("limit", "20"))
+    conn_mgr: ConnectionManager = _app_state["conn_mgr"]
+
+    def _query(conn):
+        rows = conn.execute(
+            "SELECT run_id, query, kept, elapsed_ms, created_at "
+            "FROM retrieval_runs ORDER BY created_at DESC LIMIT ?",
+            [limit],
+        ).fetchall()
+        return [
+            {"run_id": r[0], "query": r[1], "kept": r[2],
+             "elapsed_ms": r[3], "created_at": str(r[4])}
+            for r in rows
+        ]
+
+    runs = await conn_mgr.read(_query)
+    return JSONResponse({"runs": runs})
+
+
+async def get_run(request: Request) -> JSONResponse:
+    run_id = request.path_params["run_id"]
+    conn_mgr: ConnectionManager = _app_state["conn_mgr"]
+
+    def _query(conn):
+        row = conn.execute(
+            "SELECT run_id, query, top_k, candidates, kept, sources, answer, elapsed_ms, created_at "
+            "FROM retrieval_runs WHERE run_id = ?",
+            [run_id],
+        ).fetchone()
+        if row is None:
+            return None
+        return {
+            "run_id": row[0], "query": row[1], "top_k": row[2],
+            "candidates": row[3], "kept": row[4],
+            "sources": json.loads(row[5]), "answer": row[6],
+            "elapsed_ms": row[7], "created_at": str(row[8]),
+        }
+
+    run = await conn_mgr.read(_query)
+    if run is None:
+        return JSONResponse({"error": "run not found"}, status_code=404)
+    return JSONResponse(run)
+
+
 routes = [
     Route("/health", health, methods=["GET"]),
     Route("/ask", ask, methods=["POST"]),
@@ -128,6 +174,8 @@ routes = [
     Route("/vault/stats", vault_stats, methods=["GET"]),
     Route("/draft/{draft_id}", apply_draft, methods=["POST"]),
     Route("/drafts", list_drafts, methods=["GET"]),
+    Route("/runs", list_runs, methods=["GET"]),
+    Route("/runs/{run_id}", get_run, methods=["GET"]),
 ]
 
 
