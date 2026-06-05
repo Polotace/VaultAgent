@@ -16,6 +16,13 @@ dependencies = [
     "uvicorn[standard]>=0.34",
 ]
 
+[project.scripts]
+vault-agent-server = "vaultagent.cli.server:main"
+vault-agent-cli = "vaultagent.cli.client:main"
+
+[project.optional-dependencies]
+win-service = ["pywin32>=310"]
+
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 
